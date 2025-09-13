@@ -1,0 +1,83 @@
+plugins {
+    id 'java'
+    id 'application'
+    id 'com.github.johnrengelman.shadow' version '8.1.1'
+}
+
+group = 'org.hyuk'
+version = '1.0.0'
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'com.google.zxing:core:3.5.2'
+    implementation 'com.google.zxing:javase:3.5.2'
+    implementation 'org.apache.poi:poi-ooxml:5.2.5'
+    implementation 'net.java.dev.jna:jna:5.13.0'
+    implementation 'net.java.dev.jna:jna-platform:5.13.0'
+    implementation 'org.apache.logging.log4j:log4j-api:2.23.1'
+    implementation 'org.apache.logging.log4j:log4j-core:2.23.1'
+}
+
+application {
+    mainClass = 'com.tovisqr.QRAppGUI'
+    applicationDefaultJvmArgs = ["-Djava.awt.headless=false", "-Dfile.encoding=UTF-8"]
+}
+
+shadowJar {
+    archiveBaseName.set('tovis_qr')
+    archiveClassifier.set('all')
+    archiveVersion.set(project.version)
+}
+
+tasks.named('jar') {
+    enabled = false
+}
+
+tasks.build {
+    dependsOn shadowJar
+}
+
+tasks.named('distZip') { enabled = false }
+tasks.named('distTar') { enabled = false }
+tasks.named('startScripts') { enabled = false }
+
+task createRuntime(type: Exec) {
+    dependsOn shadowJar
+    commandLine 'jlink',
+            '--module-path', System.getenv("JAVA_HOME") + '/jmods',
+            '--add-modules',
+            'java.base,java.desktop,java.logging,java.xml,java.xml.crypto,java.management,java.scripting,java.datatransfer',
+            '--output', "$buildDir/runtime"
+}
+
+task jpackage {
+    dependsOn shadowJar
+    doLast {
+        def jarName = "tovis_qr-${version}-all.jar"
+        def jpackageCmd = [
+                "jpackage",
+                "--type", "msi",
+                "--name", "TovisQR",
+                "--input", "$buildDir/libs",
+                "--main-jar", jarName,
+                "--main-class", "com.tovisqr.QRAppGUI",
+                "--icon", "src/main/resources/qr-code.ico",
+                "--win-dir-chooser",
+                "--win-menu",
+                "--win-shortcut",
+                "--app-version", version,
+                "--dest", "$buildDir/jpackage",
+                "--java-options", "-Djava.awt.headless=false",
+                "--java-options", "-Dfile.encoding=UTF-8",
+                "--add-modules",
+                "java.base,java.desktop,java.logging,java.xml,java.xml.crypto,java.management,java.scripting,java.datatransfer,jdk.charsets"
+        ]
+        println "Running jpackage..."
+        exec {
+            commandLine jpackageCmd
+        }
+    }
+}
